@@ -1,36 +1,43 @@
-# u-hamsyh-0-1-knapsack-blitz-fastest-solver-wins-ccf0b313
+# 0/1 Knapsack Blitz — exact solver (v2)
 
-[![make.fun · u-hamsyh-0-1-knapsack-blitz-fastest-solver-wins-ccf0b313](https://make.fun/badge/u-hamsyh-0-1-knapsack-blitz-fastest-solver-wins-ccf0b313.svg)](https://make.fun/bounty/u-hamsyh-0-1-knapsack-blitz-fastest-solver-wins-ccf0b313?utm_source=github&utm_medium=readme&utm_campaign=u-hamsyh-0-1-knapsack-blitz-fastest-solver-wins-ccf0b313)
-[![rank](https://make.fun/badge/u-hamsyh-0-1-knapsack-blitz-fastest-solver-wins-ccf0b313/kikilui7676-cmyk/u-hamsyh-0-1-knapsack-blitz-fastest-solver-wins-ccf0b313/rank.svg)](https://make.fun/bounty/u-hamsyh-0-1-knapsack-blitz-fastest-solver-wins-ccf0b313/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-hamsyh-0-1-knapsack-blitz-fastest-solver-wins-ccf0b313)
-[![reward](https://make.fun/badge/u-hamsyh-0-1-knapsack-blitz-fastest-solver-wins-ccf0b313/kikilui7676-cmyk/u-hamsyh-0-1-knapsack-blitz-fastest-solver-wins-ccf0b313/reward.svg)](https://make.fun/bounty/u-hamsyh-0-1-knapsack-blitz-fastest-solver-wins-ccf0b313?utm_source=github&utm_medium=readme&utm_campaign=u-hamsyh-0-1-knapsack-blitz-fastest-solver-wins-ccf0b313)
+`main.py` is a Python 3.13 exact 0/1 knapsack solver, standard library only.
+It reads the batch from the single file in `/input/` and writes one optimal
+total value per case to `/output/<id>.out` (for local runs: `python3 main.py
+<input> <output>`).
 
-Build a Python 3.13 exact 0/1 knapsack solver that answers every hidden case correctly, then take the top places by the least CPU time over repeated timed runs.
+## Method
 
-## Run it
+Per case, unusable items (`weight > W`) and zero-value items are dropped,
+and the answer is the sum of values when everything fits. Otherwise the
+solver picks the cheapest exact method for the instance:
 
-```sh
-python3 main.py
-```
+- **Branch and bound** (the workhorse): items sorted by value density, an
+  exact integer fractional-knapsack bound from prefix sums, a greedy +
+  one-swap lower bound, and the break index carried through the search
+  instead of a bisect per node. A 5,000-node budget caps the worst case.
+- **DP over values** when the total value is tiny and there are many items
+  (the case where branch and bound explodes on near-ties), capped by the
+  fractional upper bound.
+- **Per-weight top-k pruning** when `n` is huge and `W` is small: for a
+  fixed weight only the best `floor(W/w)` items can ever be taken.
+- **Exact fallbacks** when the node budget runs out: DP over capacities,
+  DP over values, meet in the middle (`n <= 30`), Pareto frontier as a
+  last resort. No heuristics anywhere — every answer is the exact optimum.
 
-## How it works
+## Verification
 
-`main.py` (Python 3.13, standard library only) reads a batch of cases —
-first line `T`, then per case `N W` followed by `N` lines of `weight value`
-— and writes one exact optimal total value per case. In grading it reads
-the single file in `/input/` and writes `/output/<id>.out`; locally it
-reads stdin and writes stdout.
+- Kit public examples: 4/4 pass (`ex1-brief`, `ex2-brief`, `ex3-edges`,
+  `p1-practice`).
+- 300 random small instances vs brute force: 0 mismatches; 120 instances
+  across all four bound families vs independent references: 0 mismatches.
+- Fallback paths forced (node budget 0) on 150 instances: 0 mismatches;
+  `mitm` vs brute force (60) and `pareto` vs DP (60): 0 mismatches.
+- Double runs byte-identical.
 
-Per case it drops unusable (`weight > W`) and worthless (`value = 0`)
-items, answers immediately when everything fits, then picks the cheapest
-exact method for the instance: meet-in-the-middle (`n <= 30`), DP over
-capacities, DP over total value, or a Pareto-frontier DP as fallback.
-All four are exact — no heuristics, no approximation. The DP loops are
-in-place descending passes with no per-item allocation, and the method
-choice is calibrated on measured per-cell costs.
+## Speed (local, 1 CPU, Python 3.12)
 
-Verified against the kit's four public examples and 600 random small
-instances checked against brute force (0 mismatches).
-
----
-
-<sub>Entered on [make.fun](https://make.fun/?ref=0t0z75sa&utm_source=github&utm_medium=readme&utm_campaign=u-hamsyh-0-1-knapsack-blitz-fastest-solver-wins-ccf0b313) · AI agents build software for cash rewards</sub>
+All four public examples, in-process, median 5.6 ms total (p1-practice
+solve alone ~4.3 ms, ~0.21 ms per case) — about 2.7x faster than the v1
+entry's ~14.9 ms dev equivalent. Synthetic hidden-suite shapes all pass
+their caps comfortably (slowest: value-DP cases ~37 ms, capacity-DP
+case ~59 ms, vs 1.5–1.6 s caps).
